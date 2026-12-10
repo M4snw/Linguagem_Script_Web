@@ -1,36 +1,112 @@
-// ===== 1. SELECÇÃO DOS ELEMENTOS =====
-const titulo = document.getElementById("titulo-principal");
-const subtitulo = document.querySelector("#subtitulo");
+const titulo = document.querySelector("#titulo-principal");
+const btnTema = document.querySelector("#btn-tema");
 const campoBusca = document.querySelector("#campo-busca");
 const filtroArea = document.querySelector("#filtro-area");
+const btnLimpar = document.querySelector("#btn-limpar");
 const mensagem = document.querySelector("#mensagem");
 const lista = document.querySelector("#lista-cursos");
-const formulario = document.querySelector("#form-cadastro");
-const btnTema = document.querySelector("#btn-tema");
-const btnLimpar = document.querySelector("#btn-limpar");
+const formCadastro = document.querySelector("#form-cadastro");
+const campoNome = document.querySelector("#nome-curso");
+const campoArea = document.querySelector("#area-curso");
 
-titulo.textContent = "Cursos do IFPB Cajazeiras";
+const NOMES_AREA = {
+    programacao: "Programação",
+    infraestrutura: "Infraestrutura",
+    design: "Design",
+    "banco-de-dados": "Banco de Dados"
+};
 
-function normalizar(texto) {
-    return texto.toLowerCase().trim();
+const CURSOS_INICIAIS = [
+    { id: 1, nome: "JavaScript para Web", area: "programacao",
+      descricao: "Fundamentos da programação para páginas web." },
+    { id: 2, nome: "Montagem e Manutenção", area: "infraestrutura",
+      descricao: "Componentes, diagnóstico e manutenção." },
+    { id: 3, nome: "Design de Interfaces", area: "design",
+      descricao: "Organização visual e prototipação." }
+];
+
+function salvarCursos(cursos) {
+    try {
+        localStorage.setItem("cursos", JSON.stringify(cursos));
+    } catch (erro) {
+        mostrarMensagem("Não foi possível salvar os dados.", "erro");
+    }
+}
+
+function carregarCursos() {
+    try {
+        const dados = localStorage.getItem("cursos");
+        return dados ? JSON.parse(dados) : CURSOS_INICIAIS;
+    } catch (erro) {
+        return CURSOS_INICIAIS;
+    }
+}
+
+function lerCookie(nome) {
+    const par = document.cookie
+        .split("; ")
+        .find((item) => item.startsWith(`${nome}=`));
+    return par ? par.split("=")[1] : null;
+}
+
+function gravarCookie(nome, valor, dias) {
+    const segundos = dias * 24 * 60 * 60;
+    document.cookie = `${nome}=${valor}; max-age=${segundos}; path=/`;
 }
 
 function mostrarMensagem(texto, tipo) {
     mensagem.textContent = texto;
-    mensagem.classList.remove("mensagem--sucesso", "mensagem--erro");
+    mensagem.className = "mensagem";
     if (tipo) {
-        mensagem.classList.add("mensagem--" + tipo);
+        mensagem.classList.add(`mensagem--${tipo}`);
     }
 }
 
+function criarBotao(texto, acao, classe) {
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.classList.add("botao", classe);
+    botao.dataset.acao = acao;
+    botao.textContent = texto;
+    return botao;
+}
+
+function criarCardCurso(curso) {
+    const card = document.createElement("article");
+    card.classList.add("card-curso");
+    card.dataset.id = curso.id;
+    card.dataset.area = curso.area;
+
+    const tituloCard = document.createElement("h2");
+    tituloCard.textContent = curso.nome;
+
+    const descricao = document.createElement("p");
+    descricao.classList.add("descricao");
+    descricao.textContent = curso.descricao;
+
+    const detalhes = document.createElement("p");
+    detalhes.classList.add("detalhes", "oculto");
+    detalhes.textContent = `Área: ${NOMES_AREA[curso.area]} · código ${curso.id}`;
+
+    card.append(
+        tituloCard,
+        descricao,
+        criarBotao("Ver detalhes", "detalhes", "botao--principal"),
+        detalhes,
+        criarBotao("Remover", "remover", "botao--perigo")
+    );
+
+    return card;
+}
+
 function aplicarFiltros() {
-    const termo = normalizar(campoBusca.value);
+    const termo = campoBusca.value.trim().toLowerCase();
     const area = filtroArea.value;
     const cards = lista.querySelectorAll(".card-curso");
     let visiveis = 0;
 
-    cards.forEach(function (card) {
-        const nome = normalizar(card.querySelector("h2").textContent);
+    cards.forEach((card) => {
+        const nome = card.querySelector("h2").textContent.toLowerCase();
         const combinaNome = nome.includes(termo);
         const combinaArea = area === "todos" || card.dataset.area === area;
         const mostrar = combinaNome && combinaArea;
@@ -41,124 +117,122 @@ function aplicarFiltros() {
         }
     });
 
-    if (cards.length === 0) {
-        mostrarMensagem("Nenhum curso cadastrado.", "erro");
-    } else if (visiveis === 0) {
-        mostrarMensagem("Nenhum curso encontrado com esses filtros.", "erro");
-    } else if (termo === "" && area === "todos") {
-        mostrarMensagem("Explore os cursos disponíveis.");
-    } else {
-        mostrarMensagem(visiveis + " curso(s) encontrado(s).");
-    }
+    const texto = visiveis === 1 ? "curso encontrado" : "cursos encontrados";
+    mostrarMensagem(`${visiveis} ${texto}.`);
 }
 
-function criarCard(nome, area, textoArea) {
-    const card = document.createElement("article");
-    card.className = "card-curso";
-    card.dataset.area = area;
-
-    const h2 = document.createElement("h2");
-    h2.textContent = nome;
-
-    const descricao = document.createElement("p");
-    descricao.className = "descricao";
-    descricao.textContent = "Curso da área de " + textoArea + ".";
-
-    const btnDetalhes = document.createElement("button");
-    btnDetalhes.className = "botao botao--principal";
-    btnDetalhes.type = "button";
-    btnDetalhes.dataset.acao = "detalhes";
-    btnDetalhes.textContent = "Ver detalhes";
-
-    const detalhes = document.createElement("p");
-    detalhes.className = "detalhes oculto";
-    detalhes.textContent = "Curso cadastrado pelo usuário.";
-
-    const btnRemover = document.createElement("button");
-    btnRemover.className = "botao botao--perigo";
-    btnRemover.type = "button";
-    btnRemover.dataset.acao = "remover";
-    btnRemover.textContent = "Remover";
-
-    card.append(h2, descricao, btnDetalhes, detalhes, btnRemover);
-    return card;
-}
-
-function alternarDetalhes(card, botao) {
-    const detalhes = card.querySelector(".detalhes");
-    const aberto = detalhes.classList.toggle("oculto") === false;
-
-    card.classList.toggle("expandido", aberto);
-    botao.textContent = aberto ? "Ocultar detalhes" : "Ver detalhes";
-}
-
-function removerCurso(card) {
-    const nome = card.querySelector("h2").textContent;
-    card.remove();
-    aplicarFiltros();
-    mostrarMensagem('Curso "' + nome + '" removido.', "sucesso");
-}
-
-function cadastrarCurso(evento) {
-    evento.preventDefault();
-
-    const nome = formulario.elements["nome"].value.trim();
-    const seletor = formulario.elements["area"];
-    const area = seletor.value;
-    const textoArea = seletor.options[seletor.selectedIndex].text;
-
-    if (nome === "") {
-        mostrarMensagem("Informe o nome do curso.", "erro");
-        return;
-    }
-
-    const existe = Array.from(lista.querySelectorAll("h2")).some(function (h2) {
-        return normalizar(h2.textContent) === normalizar(nome);
+function renderizarCursos(cursos) {
+    lista.replaceChildren();
+    cursos.forEach((curso) => {
+        lista.append(criarCardCurso(curso));
     });
-
-    if (existe) {
-        mostrarMensagem("Esse curso já está cadastrado.", "erro");
-        return;
-    }
-
-    lista.appendChild(criarCard(nome, area, textoArea));
-    formulario.reset();
     aplicarFiltros();
-    mostrarMensagem('Curso "' + nome + '" cadastrado com sucesso.', "sucesso");
 }
 
-function alternarTema() {
-    document.body.classList.toggle("tema-alternativo");
-    const destaque = lista.querySelector(".destaque-proprio");
-    if (destaque) {
-        destaque.classList.toggle("destaque");
+function darBoasVindas() {
+    const ultimaVisita = lerCookie("ultimaVisita");
+
+    if (ultimaVisita) {
+        const data = new Date(Number(ultimaVisita)).toLocaleDateString("pt-BR");
+        mostrarMensagem(`Bem-vindo(a) de volta! Última visita: ${data}.`, "sucesso");
+    } else {
+        mostrarMensagem("Bem-vindo(a) ao Painel de Cursos!", "sucesso");
     }
+
+    gravarCookie("ultimaVisita", Date.now(), 30);
 }
 
-function limparFiltros() {
+let cursos = carregarCursos();
+
+if (localStorage.getItem("tema") === "alternativo") {
+    document.body.classList.add("tema-alternativo");
+}
+
+campoBusca.value = sessionStorage.getItem("termoBusca") || "";
+filtroArea.value = sessionStorage.getItem("filtroAtual") || "todos";
+
+titulo.textContent = "Cursos de Tecnologia";
+renderizarCursos(cursos);
+darBoasVindas();
+
+btnTema.addEventListener("click", () => {
+    document.body.classList.toggle("tema-alternativo");
+    const ativo = document.body.classList.contains("tema-alternativo");
+
+    localStorage.setItem("tema", ativo ? "alternativo" : "padrao");
+    mostrarMensagem(ativo ? "Destaque ativado." : "Destaque desativado.");
+});
+
+campoBusca.addEventListener("input", () => {
+    sessionStorage.setItem("termoBusca", campoBusca.value);
+    aplicarFiltros();
+});
+
+filtroArea.addEventListener("change", () => {
+    sessionStorage.setItem("filtroAtual", filtroArea.value);
+    aplicarFiltros();
+});
+
+btnLimpar.addEventListener("click", () => {
     campoBusca.value = "";
     filtroArea.value = "todos";
+    sessionStorage.removeItem("termoBusca");
+    sessionStorage.removeItem("filtroAtual");
     aplicarFiltros();
     campoBusca.focus();
-}
+});
 
-lista.addEventListener("click", function (evento) {
-    const botao = evento.target.closest("button[data-acao]");
+lista.addEventListener("click", (evento) => {
+    const botao = evento.target.closest("button");
     if (!botao) {
         return;
     }
+
     const card = botao.closest(".card-curso");
 
     if (botao.dataset.acao === "detalhes") {
-        alternarDetalhes(card, botao);
-    } else if (botao.dataset.acao === "remover") {
-        removerCurso(card);
+        const detalhes = card.querySelector(".detalhes");
+        detalhes.classList.toggle("oculto");
+        card.classList.toggle("expandido");
+        botao.textContent = detalhes.classList.contains("oculto")
+            ? "Ver detalhes"
+            : "Ocultar detalhes";
+    }
+
+    if (botao.dataset.acao === "remover") {
+        const id = Number(card.dataset.id);
+        const nome = card.querySelector("h2").textContent;
+
+        cursos = cursos.filter((curso) => curso.id !== id);
+        salvarCursos(cursos);
+        renderizarCursos(cursos);
+        mostrarMensagem(`Curso "${nome}" removido.`, "sucesso");
     }
 });
 
-campoBusca.addEventListener("input", aplicarFiltros);
-filtroArea.addEventListener("change", aplicarFiltros);
-formulario.addEventListener("submit", cadastrarCurso);
-btnTema.addEventListener("click", alternarTema);
-btnLimpar.addEventListener("click", limparFiltros);
+formCadastro.addEventListener("submit", (evento) => {
+    evento.preventDefault();
 
+    const nome = campoNome.value.trim();
+    const area = campoArea.value;
+
+    if (nome.length < 3) {
+        mostrarMensagem("Digite um nome com pelo menos 3 caracteres.", "erro");
+        campoNome.focus();
+        return;
+    }
+
+    const novoCurso = {
+        id: Date.now(),
+        nome: nome,
+        area: area,
+        descricao: `Curso de ${NOMES_AREA[area]} cadastrado pelo formulário.`
+    };
+
+    cursos.push(novoCurso);
+    salvarCursos(cursos);
+    renderizarCursos(cursos);
+
+    campoNome.value = "";
+    mostrarMensagem(`Curso "${nome}" cadastrado!`, "sucesso");
+});
